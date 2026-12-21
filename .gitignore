@@ -1,0 +1,12 @@
+*.xcodeproj/
+DerivedData/
+.build/
+*.xcresult/
+.DS_Store
+CI/profile-signer.der
+CI/pin.h
+*.p12
+*.mobileprovision
+Fixtures/*.ipa
+Fixtures/test-signer.der
+Fixtures/fixture.password
