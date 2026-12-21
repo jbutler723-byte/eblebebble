@@ -1,0 +1,59 @@
+name: Parcel
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list devices available
+          brew install xcodegen openssl@3 autoconf automake libtool pkgconf
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          brew list --versions xcodegen
+      - name: Generate temporary test identity and unsigned fixtures
+        run: bash Fixtures/make_fixture.sh 2>&1 | tee fixtures.log
+      - name: Build dependencies
+        run: bash Signing/build.sh 2>&1 | tee dependencies.log
+      - name: Commit binary outputs locally and archive them
+        run: |
+          git add -f Signing/*.xcframework
+          if ! git diff --cached --quiet; then
+            git -c user.name=Parcel-CI -c user.email=ci@example.invalid commit -m "Build Parcel XCFrameworks"
+          fi
+          git archive --format=zip -o Parcel-XCFrameworks.zip HEAD -- Signing/*.xcframework
+          git rev-parse HEAD > artifact-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Parcel-XCFrameworks
+          path: |
+            Parcel-XCFrameworks.zip
+            artifact-commit.txt
+      - name: Generate project
+        run: xcodegen generate 2>&1 | tee xcodegen.log
+      - name: Build device application
+        run: |
+          set -o pipefail
+          xcodebuild -scheme Parcel -destination 'generic/platform=iOS' build 2>&1 | tee device.log
+      - name: Test on iPad
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme Parcel -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M4)' 2>&1 | tee simulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xcodebuild-logs
+          path: "*.log"
+          if-no-files-found: ignore
