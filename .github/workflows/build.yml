@@ -46,11 +46,24 @@ jobs:
       - name: Build device application
         run: |
           set -o pipefail
-          xcodebuild -scheme Parcel -destination 'generic/platform=iOS' build 2>&1 | tee device.log
+          xcodebuild -scheme Parcel -destination 'generic/platform=iOS' -configuration Debug -derivedDataPath "$RUNNER_TEMP/ParcelDevice" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee device.log
       - name: Test on iPad
         run: |
           set -o pipefail
           xcodebuild test -scheme Parcel -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M4)' 2>&1 | tee simulator.log
+      - name: Package unsigned iPad build
+        run: |
+          app="$RUNNER_TEMP/ParcelDevice/Build/Products/Debug-iphoneos/Parcel.app"
+          xcrun lipo -verify_arch arm64 "$app/Parcel"
+          bash CI/package.sh "$app"
+          echo "Parcel-unsigned.ipa requires Apple development signing before installation." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Parcel-unsigned
+          path: |
+            Parcel-unsigned.ipa
+            Parcel-unsigned.ipa.sha256
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
