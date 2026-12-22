@@ -9,13 +9,14 @@ for sdk in iphoneos iphonesimulator; do
 done
 python3 CI/pins.py > CI/pin.h
 mkdir -p .build
-stamp=$( (cat Signing/build.sh; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version) | shasum -a 256 )
+sim=$(uname -m)
+stamp=$( (cat Signing/build.sh; echo "$sim"; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version) | shasum -a 256 )
 names=(OpenSSL libplist zsign ldid)
 valid=true
 for name in "${names[@]}"; do
   archive="lib${name#lib}.a"
   dir="Signing/$name.xcframework"
-  [[ -s "$dir/Info.plist" && -s "$dir/ios-arm64/$archive" && -s "$dir/ios-arm64-simulator/$archive" ]] || valid=false
+  [[ -s "$dir/Info.plist" && -s "$dir/ios-arm64/$archive" && -s "$dir/ios-${sim}-simulator/$archive" ]] || valid=false
 done
 if [[ $valid == true && -f .build/vendor.sha && $(cat .build/vendor.sha) == "$stamp" ]]; then exit 0; fi
 w=$(mktemp -d)
@@ -37,7 +38,7 @@ fetch l opa334/ldid aaf8f23d7975ecdb8e77e3a8f22253e0a2352cef
   perl -pi -e 's/, asm\("[^"]+"\)//g' config/20-ios-tvos-cross.conf
   git -C "$w/ssl" archive --prefix=openssl-3.5.6/ --format=tar.gz HEAD > openssl-3.5.6.tar.gz
   CONFIG_OPTIONS='no-asm no-apps --libdir=lib' bash build-libssl.sh --version=3.5.6 \
-    --targets="ios-cross-arm64 ios-sim-cross-arm64" --ios-min-sdk=17.0 \
+    --targets="ios-cross-arm64 ios-sim-cross-$sim" --ios-min-sdk=17.0 \
     --disable-bitcode --deprecated --verbose-on-error
 )
 z="$w/z/src"
@@ -45,12 +46,19 @@ perl -pi -e 's/^([ \t]*)ZBundle\(\);/$1ZBundle();\n    friend struct ParcelNode;
 grep -q 'friend struct ParcelNode' "$z/bundle.h"
 (cd "$w/plist"; RELEASE_VERSION=2.6.0 NOCONFIGURE=1 bash autogen.sh)
 for sdk in iphoneos iphonesimulator; do
+  arch=arm64
+  host=aarch64
   target=arm64-apple-ios17.0
   platform=iPhoneOS
-  if [[ $sdk == iphonesimulator ]]; then target+=-simulator; platform=iPhoneSimulator; fi
+  if [[ $sdk == iphonesimulator ]]; then
+    arch=$sim
+    if [[ $arch == x86_64 ]]; then host=x86_64; fi
+    target="$arch-apple-ios17.0-simulator"
+    platform=iPhoneSimulator
+  fi
   dest="$w/$sdk"
   mkdir -p "$dest"/{obj,plist-build,OpenSSL,libplist,zsign,ldid}
-  ssl="$w/x/bin/$platform$(xcrun --sdk iphoneos --show-sdk-version)-arm64.sdk"
+  ssl="$w/x/bin/$platform$(xcrun --sdk iphoneos --show-sdk-version)-$arch.sdk"
   cp -R "$ssl/include/openssl" "$dest/OpenSSL/"
   xcrun libtool -static -o "$dest/libOpenSSL.a" "$ssl/lib/libssl.a" "$ssl/lib/libcrypto.a"
   sysroot=$(xcrun --sdk "$sdk" --show-sdk-path)
@@ -59,7 +67,7 @@ for sdk in iphoneos iphonesimulator; do
     export CC="$(xcrun --sdk "$sdk" -f clang)" CXX="$(xcrun --sdk "$sdk" -f clang++)"
     export CFLAGS="-target $target -isysroot $sysroot -O2" CXXFLAGS="-target $target -isysroot $sysroot -O2"
     export LDFLAGS="-target $target -isysroot $sysroot"
-    "$w/plist/configure" --build="$("$w/plist/config.guess")" --host=aarch64-apple-darwin \
+    "$w/plist/configure" --build="$("$w/plist/config.guess")" --host="$host-apple-darwin" \
       --without-cython --without-tests --disable-shared --enable-static --prefix="$dest/prefix"
     make -C libcnary -j4
     make -C src -j4 libplist-2.0.la
