@@ -54,7 +54,7 @@ jobs:
       - name: Package unsigned iPad build
         run: |
           app="$RUNNER_TEMP/ParcelDevice/Build/Products/Debug-iphoneos/Parcel.app"
-          xcrun lipo -verify_arch arm64 "$app/Parcel"
+          xcrun lipo "$app/Parcel" -verify_arch arm64
           bash CI/package.sh "$app"
           echo "Parcel-unsigned.ipa requires Apple development signing before installation." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
