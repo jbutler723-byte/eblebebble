@@ -72,6 +72,13 @@ final class SignerTests: XCTestCase {
             let leaf = dir.appendingPathComponent("leaf")
             try identity.certificate.write(to: leaf)
             try MachO.verifySignature(root.executable,certificate: leaf,bundle: out)
+            let ipaOut = dir.appendingPathComponent("Signed.ipa")
+            try IPAExport.write(out, to: ipaOut)
+            let unpacked = try BundleWalker.extract(ipaOut, into: dir)
+            let roundTrip = try XCTUnwrap(BundleWalker.walk(unpacked).last)
+            XCTAssertEqual(roundTrip.identifier, profile.bundleIdentifier)
+            XCTAssertEqual(try Data(contentsOf: unpacked.appendingPathComponent("embedded.mobileprovision")), profile.raw)
+            try MachO.verifySignature(roundTrip.executable, certificate: leaf, bundle: unpacked)
             let data = try Data(contentsOf: root.executable)
             let slices = try Universal(data).slices
             XCTAssertEqual(slices.count,count)

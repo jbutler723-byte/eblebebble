@@ -10,3 +10,9 @@ CI/pin.h
 Fixtures/*.ipa
 Fixtures/test-signer.der
 Fixtures/fixture.password
+
+*.pfx
+*.key
+*.pem
+*.cer
+*.ipa

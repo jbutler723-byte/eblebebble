@@ -8,6 +8,13 @@ enum SigningError: Error, Equatable {
 extension SigningError: LocalizedError {
     var errorDescription: String? {
         switch self {
+        case .profile: return "The profile failed verification. Check its signing certificate and bundle identifier."
+        case .identity: return "Check the P12 password and whether the profile includes this certificate."
+        case .bundleMismatch: return "A matching app or extension profile is missing."
+        case .expired: return "A signing certificate or provisioning profile expired."
+        case .encrypted: return "This executable is encrypted. Export your own unencrypted build from Xcode."
+        case .keychain(let code): return "Keychain error \(code)."
+        case .io(let message): return message
         case .deviceMismatch(let id): return "The provisioning profile does not list UDID \(id)."
         case .missingDeviceIdentifier: return "Parcel could not identify one device from its own provisioning profile."
         default: return nil

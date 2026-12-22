@@ -234,6 +234,7 @@ struct Details: View {
                 Text(W.note).font(.footnote)
                 ShareLink(W.share,item: record.ipa)
             }
+            SigningSection(record: record)
             Section(W.export) {
                 Text(W.guidance)
                 if record.issues(Date()).contains(where: { $0 != .soon }) {

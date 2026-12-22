@@ -8,7 +8,8 @@ settings:
     ARCHS: arm64
     ARCHS[sdk=iphonesimulator*]: "$(NATIVE_ARCH_ACTUAL)"
     TARGETED_DEVICE_FAMILY: "2"
-    CODE_SIGNING_ALLOWED[sdk=iphoneos*]: "NO"
+    PARCEL_CODE_SIGN: "NO"
+    CODE_SIGNING_ALLOWED[sdk=iphoneos*]: "$(PARCEL_CODE_SIGN)"
 targets:
   Parcel:
     type: application
