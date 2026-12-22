@@ -6,6 +6,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     ARCHS: arm64
+    ARCHS[sdk=iphonesimulator*]: "$(NATIVE_ARCH_ACTUAL)"
     TARGETED_DEVICE_FAMILY: "2"
     CODE_SIGNING_ALLOWED[sdk=iphoneos*]: "NO"
 targets:
