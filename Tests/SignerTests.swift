@@ -10,6 +10,14 @@ final class SignerTests: XCTestCase {
         XCTAssertEqual(id.remaining(at: now.addingTimeInterval(-10)),10)
     }
 
+    func testHostDeviceRequiresUniqueEvidence() {
+        XCTAssertNil(ProfileImporter.soleDevice(nil))
+        XCTAssertNil(ProfileImporter.soleDevice([]))
+        XCTAssertNil(ProfileImporter.soleDevice([""]))
+        XCTAssertNil(ProfileImporter.soleDevice(["A", "B"]))
+        XCTAssertEqual(ProfileImporter.soleDevice(["A"]), "A")
+    }
+
     func testDeviceRules() throws {
         let id = SigningIdentity(id: UUID(),name: "Test",expiry: .distantFuture,certificate: Data())
         func profile(_ list: [String]?, _ target: String?) -> SigningProfile {
@@ -48,9 +56,10 @@ final class SignerTests: XCTestCase {
     private func check(_ name: String, count: Int) async throws {
         let udid = "00008110-0000000000000001"
         let ipa = try fixture(name)
-        let profile = try ProfileImporter.import(fixture("fixture.mobileprovision"), targetUDID: udid)
+        let profile = try ProfileImporter.import(fixture("fixture.mobileprovision"))
         XCTAssertEqual(profile.devices, [udid])
-        let wrong = try ProfileImporter.import(fixture("other.mobileprovision"), targetUDID: udid)
+        XCTAssertEqual(profile.targetUDID, udid)
+        let wrong = try ProfileImporter.import(fixture("other.mobileprovision"))
         let password = try String(contentsOf: fixture("fixture.password"), encoding: .utf8)
             .trimmingCharacters(in: .newlines)
         let identity = try await IdentityStore.shared.importP12(fixture("fixture.p12"), password: password)
@@ -96,10 +105,10 @@ final class SignerTests: XCTestCase {
               let key = env["P12"], let password = env["P12_PASSWORD"] else {
             throw XCTSkip("Optional GTok integration assets are absent")
         }
-        let p = try ProfileImporter.import(URL(fileURLWithPath: profilePath),targetUDID: env["TARGET_UDID"])
+        let p = try ProfileImporter.import(URL(fileURLWithPath: profilePath))
         let identity = try await IdentityStore.shared.importP12(URL(fileURLWithPath: key),password: password)
         let extra = try (env["EXTENSION_PROFILES"] ?? "").split(separator: ":").map {
-            try ProfileImporter.import(URL(fileURLWithPath: String($0)),targetUDID: env["TARGET_UDID"])
+            try ProfileImporter.import(URL(fileURLWithPath: String($0)))
         }
         let output = try await Signer.sign(ipa: URL(fileURLWithPath: path),identity: identity,
             profile: p,mode: .cms,adHoc: false,extensions: extra)
