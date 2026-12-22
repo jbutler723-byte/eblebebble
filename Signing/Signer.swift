@@ -9,7 +9,7 @@ extension SigningError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .deviceMismatch(let id): return "The provisioning profile does not list UDID \(id)."
-        case .missingDeviceIdentifier: return "A device-restricted profile requires a known device UDID."
+        case .missingDeviceIdentifier: return "Parcel could not identify one device from its own provisioning profile."
         default: return nil
         }
     }
@@ -53,7 +53,7 @@ private actor SigningWorker {
             let identity = secret.identity
             var profiles = [String: SigningProfile]()
             for input in [main] + extras {
-                let p = try ProfileImporter.import(input.raw, targetUDID: main.targetUDID)
+                let p = try ProfileImporter.import(input.raw)
                 guard profiles[p.bundleIdentifier] == nil else { throw SigningError.profile }
                 profiles[p.bundleIdentifier] = p
             }
